@@ -74,31 +74,50 @@ branch() {
   _fzf_git_branches | xargs git checkout
 }
 
+# Delete local branches already merged into the default branch, including
+# squash-merged ones. Use -n for a dry run.
+#   1. tip is an ancestor of origin/<default>      -> merged
+#   2. equivalent patch already on origin/<default> -> squash-merged
+#   3. only a "Merge branch 'X' into" commit exists -> reported, never deleted
 gtidy() {
-  echo "=== Deleting merged and squash-merged branches ==="
+  local dry=0 opt
+  while getopts "n" opt; do
+    case $opt in
+      n) dry=1 ;;
+      *) echo "usage: gtidy [-n]" >&2; return 2 ;;
+    esac
+  done
 
-  # Ensure main is checked out and up to date
-  git checkout main &&
-  git pull &&
+  git rev-parse --git-dir >/dev/null 2>&1 || { echo "not a git repo" >&2; return 1; }
+  git fetch --prune --quiet || return
 
-  # Loop over all local branches except main
-  for branch in $(git for-each-ref --format='%(refname:short)' --exclude=refs/heads/main refs/heads/); do
-    # Skip if branch does not exist on remote
-    if ! git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
-      echo "Skipping $branch (not on remote)"
+  local upstream current branch base tree tmp
+  upstream=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null) || upstream=origin/main
+  current=$(git symbolic-ref --short HEAD 2>/dev/null)
+
+  for branch in ${(f)"$(git for-each-ref --format='%(refname:short)' refs/heads/)"}; do
+    [[ $branch == ${upstream#origin/} || $branch == $current ]] && continue
+
+    if git merge-base --is-ancestor "$branch" "$upstream"; then
+      if (( dry )); then echo "Would delete $branch (merged)"
+      else git branch -d "$branch" >/dev/null && echo "Deleted $branch (merged)"
+      fi
       continue
     fi
 
-    # Delete only if content is fully in main
-    if git diff --quiet "$branch" main; then
-      git branch -D "$branch"
-      echo "Deleted $branch"
+    base=$(git merge-base "$upstream" "$branch") || { echo "Keeping $branch (no merge base)"; continue; }
+    tree=$(git rev-parse "$branch^{tree}")
+    tmp=$(git commit-tree "$tree" -p "$base" -m squashed)
+    if [[ $(git cherry "$upstream" "$tmp" | cut -c1) == "-" ]]; then
+      if (( dry )); then echo "Would delete $branch (squash-merged)"
+      else git branch -D "$branch" >/dev/null && echo "Deleted $branch (squash-merged)"
+      fi
+    elif [[ -n $(git log "$upstream" --merges -F --grep="Merge branch '$branch' into" -1 --format=%h) ]]; then
+      echo "Check manually: $branch (merge commit exists, but tip not verified)"
     else
-      echo "Keeping $branch (has unmerged changes)"
+      echo "Keeping $branch"
     fi
   done
-
-  echo "Done"
 }
 
 # Brew installed autocompletions
