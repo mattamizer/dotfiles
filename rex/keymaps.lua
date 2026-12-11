@@ -1,6 +1,8 @@
 -- Manage sessions
-rex.bind("ctrl+a>s", "session.switch")
+rex.bind("ctrl+a>s", "sesh_pick") -- sesh picker (see sesh.lua); built-in session.switch stays on cmd+k
 rex.bind("ctrl+a>shift+s", "session.new")
+rex.bind("ctrl+a>shift+l", "sesh_last")
+rex.bind("ctrl+a>u", "sesh_url")
 rex.bind("ctrl+a>]", "session.next")
 rex.bind("ctrl+a>[", "session.previous")
 rex.bind("ctrl+a>shift+r", "session.rename")
@@ -40,6 +42,12 @@ rex.bind("ctrl+a>h", "pane.focus.left")
 rex.bind("ctrl+a>j", "pane.focus.down")
 rex.bind("ctrl+a>k", "pane.focus.up")
 rex.bind("ctrl+a>l", "pane.focus.right")
+
+-- Copy mode: scroll back, select and yank (v/V/ctrl+v select, y or enter yanks, q or esc exits)
+rex.bind("ctrl+a>v", "pane.copy_mode.enter")
+
+-- Search the scrollback (n / shift+n for next / previous)
+rex.bind("ctrl+a>/", "client.find.open")
 
 -- Enter resize mode
 rex.bind("ctrl+a>r", "client.mode.enter", { name = "resize" })

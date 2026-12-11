@@ -138,6 +138,12 @@ source $(brew --prefix)/share/zsh-autosuggestions/zsh-autosuggestions.zsh
 # direnv
 eval "$(direnv hook zsh)"
 
+# zoxide (frecency directory jumping; also feeds the sesh picker)
+# Keep repo roots, skip anything deeper so the sesh picker stays tidy. This replaces zoxide's default
+# exclusion of $HOME, so $HOME is listed too.
+export _ZO_EXCLUDE_DIRS="$HOME:$HOME/code/*/*:$HOME/Obsidian/*/*:$HOME/dotfiles/*"
+eval "$(zoxide init zsh)"
+
 # Starship (https://starship.rs/) shell prompt
 export STARSHIP_CONFIG="$XDG_CONFIG_HOME/starship/starship.toml"
 eval "$(starship init zsh)"
